@@ -12,6 +12,7 @@ from .chat_booking import router as booking_router
 from .config import Config
 from .db import DB, load_clinic
 from .llm import make_provider
+from .meta import MetaCAPI
 from .webapp import create_app
 
 
