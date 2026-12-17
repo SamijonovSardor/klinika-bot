@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     time       TEXT    NOT NULL,            -- HH:MM
     status     TEXT    NOT NULL DEFAULT 'new',   -- new | confirmed | cancelled
     channel    TEXT    NOT NULL,            -- miniapp | chat
+    capi_status TEXT,                       -- sent | failed | skipped
+    capi_detail TEXT,                       -- fbtrace_id yoki xato matni
     created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 -- Bitta xizmatning bitta vaqtiga faqat bitta faol yozilish.
@@ -63,6 +65,11 @@ class DB:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self.path) as db:
             await db.executescript(SCHEMA)
+            # 3-kunda yaratilgan bazaga yangi ustunlarni qo'shish (oddiy migratsiya).
+            cols = {r[1] for r in await (await db.execute("PRAGMA table_info(bookings)")).fetchall()}
+            for col in ("capi_status", "capi_detail"):
+                if col not in cols:
+                    await db.execute(f"ALTER TABLE bookings ADD COLUMN {col} TEXT")
             (count,) = await (await db.execute("SELECT COUNT(*) FROM services")).fetchone()
             if count == 0:
                 services = json.loads((SEED_DIR / "services.json").read_text(encoding="utf-8"))
@@ -142,6 +149,12 @@ class DB:
                 (booking_id,),
             )).fetchone()
             return dict(row) if row else None
+
+    async def set_capi_status(self, booking_id: int, status: str, detail: str = "") -> None:
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("UPDATE bookings SET capi_status = ?, capi_detail = ? WHERE id = ?",
+                             (status, detail[:500], booking_id))
+            await db.commit()
 
     async def set_booking_status(self, booking_id: int, status: str) -> bool:
         """Faqat 'new' holatidagi yozilishni o'zgartiradi (ikki marta bosilmasin)."""

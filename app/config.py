@@ -18,6 +18,11 @@ class Config:
     ollama_model: str
     db_path: str
     domain: str
+    meta_pixel_id: str
+    meta_capi_token: str
+    meta_test_event_code: str
+    meta_api_version: str
+    meta_currency: str
 
     @property
     def webapp_url(self) -> str:
@@ -37,6 +42,11 @@ class Config:
             ollama_model=_env("OLLAMA_MODEL", "qwen2.5:3b"),
             db_path=_env("DB_PATH", "/app/data/klinika.db"),
             domain=_env("DOMAIN"),
+            meta_pixel_id=_env("META_PIXEL_ID"),
+            meta_capi_token=_env("META_CAPI_TOKEN"),
+            meta_test_event_code=_env("META_TEST_EVENT_CODE"),
+            meta_api_version=_env("META_API_VERSION", "v24.0"),
+            meta_currency=_env("META_CURRENCY", "UZS"),
         )
         if not cfg.domain:
             raise SystemExit("DOMAIN .env faylida yo'q (Mini App uchun kerak)")

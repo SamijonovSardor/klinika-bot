@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from .config import Config
 from .db import DB, SlotTakenError
+from .meta import MetaCAPI
 from .prompt import fmt_price
 
 log = logging.getLogger(__name__)
@@ -74,8 +75,9 @@ async def free_slots(db: DB, service_id: int, day: str) -> list[str]:
     return slots
 
 
-async def create_booking(db: DB, bot: Bot, cfg: Config, *, tg_id: int, name: str, phone: str,
-                         service_id: int, day: str, time: str, channel: str) -> dict:
+async def create_booking(db: DB, bot: Bot, cfg: Config, capi: "MetaCAPI", *, tg_id: int, name: str,
+                         phone: str, service_id: int, day: str, time: str, channel: str,
+                         meta_ctx: dict | None = None) -> dict:
     name_ok, phone_ok = clean_name(name), normalize_phone(phone)
     if not name_ok:
         raise BookingError("Ismni to'g'ri kiriting (2–60 belgi).")
@@ -92,6 +94,7 @@ async def create_booking(db: DB, bot: Bot, cfg: Config, *, tg_id: int, name: str
 
     booking = await db.booking(booking_id)
     await db.log_event(tg_id, "booked", {"booking_id": booking_id, "channel": channel})
+    capi.schedule(booking, meta_ctx)  # Meta Conversions API — fonda
     await notify_admin(db, bot, cfg, booking)
     await _safe_send(bot, tg_id,
                      f"✅ So'rovingiz qabul qilindi (#{booking_id}).\n{booking_summary(booking)}\n\n"

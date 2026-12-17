@@ -25,18 +25,21 @@ async def main() -> None:
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
         llm = make_provider(cfg, client)
+        capi = MetaCAPI(cfg, client, db)
         bot = Bot(cfg.bot_token)
-        dp = Dispatcher(db=db, llm=llm, clinic=load_clinic(), cfg=cfg)
+        dp = Dispatcher(db=db, llm=llm, clinic=load_clinic(), cfg=cfg, capi=capi)
         # Tartib muhim: /start va menyu tugmalari yozilish jarayonining ichida ham ishlasin.
         dp.include_router(main_router)
         dp.include_router(booking_router)
 
         server = uvicorn.Server(uvicorn.Config(
-            create_app(db, bot, cfg), host="0.0.0.0", port=8000,
+            create_app(db, bot, cfg, capi), host="0.0.0.0", port=8000,
             log_level="warning", proxy_headers=True, forwarded_allow_ips="*",
         ))
         me = await bot.get_me()
-        logging.info("Bot ishga tushdi: @%s, LLM: %s, Mini App: %s", me.username, llm.name, cfg.webapp_url)
+        logging.info("Bot ishga tushdi: @%s, LLM: %s, Mini App: %s, Meta CAPI: %s%s", me.username, llm.name,
+                     cfg.webapp_url, "yoqilgan" if capi.enabled else "o'chiq",
+                     " (test rejimi)" if cfg.meta_test_event_code else "")
         async def serve_web() -> None:
             await server.serve()       # SIGTERM'ni uvicorn ushlaydi…
             await dp.stop_polling()    # …va botni ham to'xtatamiz

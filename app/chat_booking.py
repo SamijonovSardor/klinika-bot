@@ -142,10 +142,10 @@ async def got_phone(message: Message, state: FSMContext, db: DB) -> None:
 
 
 @router.callback_query(Book.confirm, F.data == "fs:yes")
-async def confirm(cb: CallbackQuery, state: FSMContext, db: DB, bot: Bot, cfg: Config) -> None:
+async def confirm(cb: CallbackQuery, state: FSMContext, db: DB, bot: Bot, cfg: Config, capi) -> None:
     data = await state.get_data()
     try:
-        await bk.create_booking(db, bot, cfg, tg_id=cb.from_user.id, name=data["name"], phone=data["phone"],
+        await bk.create_booking(db, bot, cfg, capi, tg_id=cb.from_user.id, name=data["name"], phone=data["phone"],
                                 service_id=data["service_id"], day=data["day"], time=data["time"],
                                 channel="chat")
     except bk.BookingError as e:

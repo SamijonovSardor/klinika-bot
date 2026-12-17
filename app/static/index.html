@@ -98,9 +98,26 @@
 
 <script>
 const tg = window.Telegram?.WebApp;
-const state = { service: null, date: null, time: null, sending: false };
+const state = { service: null, date: null, time: null, sending: false, currency: "UZS" };
 const $ = (id) => document.getElementById(id);
 const initData = tg?.initData || "";
+
+// ---------- Meta Pixel ----------
+// Pixel ID serverdan olinadi; bo'sh bo'lsa Pixel umuman yuklanmaydi.
+function loadPixel(pixelId) {
+  !function (f, b, e, v, n, t, s) {
+    if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+    if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
+    t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+  }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+  fbq("init", pixelId);
+  fbq("track", "PageView");
+}
+
+function cookie(name) {
+  const m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+  return m ? decodeURIComponent(m[1]) : "";
+}
 
 function fmtPrice(n) { return n.toLocaleString("ru-RU").replace(/,/g, " ") + " so'm"; }
 
@@ -161,7 +178,14 @@ async function submit() {
   try {
     const res = await api("/api/bookings", {
       init_data: initData, service_id: state.service, date: state.date, time: state.time, name, phone,
+      fbp: cookie("_fbp"), fbc: cookie("_fbc"),
     });
+    // Server ham shu event_id bilan CAPI'ga yuboradi — Meta ikkalasini bitta hodisa deb sanaydi.
+    if (window.fbq) {
+      fbq("track", "Schedule",
+        { value: res.value, currency: state.currency, content_name: res.service },
+        { eventID: res.event_id });
+    }
     tg?.HapticFeedback?.notificationOccurred("success");
     tg?.MainButton?.hide();
     $("form").classList.add("hidden");
@@ -189,7 +213,9 @@ async function init() {
   $("fallbackBtn").addEventListener("click", submit);
 
   try {
-    const [services, days] = await Promise.all([api("/api/services"), api("/api/days")]);
+    const [services, days, config] = await Promise.all([api("/api/services"), api("/api/days"), api("/api/config")]);
+    state.currency = config.currency;
+    if (config.pixel_id) loadPixel(config.pixel_id);
     const sBox = $("services"); sBox.replaceChildren();
     services.forEach((s) => sBox.append(button("opt", s.name, fmtPrice(s.price), (b) => {
       select(sBox, b); state.service = s.id; loadTimes();
