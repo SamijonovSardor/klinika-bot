@@ -1,0 +1,10 @@
+{
+  "name": "Shifo Demo klinikasi",
+  "note": "O'ylab topilgan demo klinika. Manzil, telefon va narxlar namunaviy.",
+  "address": "Toshkent sh., Yunusobod tumani, Namuna ko'chasi 1",
+  "landmark": "Namuna metro bekati yonida",
+  "hours": "Dushanba–shanba 08:00–20:00, yakshanba dam olish kuni",
+  "phone": "+998 71 000 00 00",
+  "payment": "Naqd, Uzcard, Humo, Click, Payme",
+  "languages": "o'zbek, rus"
+}

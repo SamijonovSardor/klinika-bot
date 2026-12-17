@@ -1,0 +1,12 @@
+[
+  {"name_uz": "Terapevt ko'rigi", "name_ru": "Приём терапевта", "price": 150000, "duration_min": 30, "description": "Umumiy ko'rik, shikoyatlar bo'yicha maslahat, yo'llanma"},
+  {"name_uz": "Kardiolog ko'rigi", "name_ru": "Приём кардиолога", "price": 200000, "duration_min": 30, "description": "Yurak va qon bosimi bo'yicha maslahat"},
+  {"name_uz": "Nevrolog ko'rigi", "name_ru": "Приём невролога", "price": 200000, "duration_min": 30, "description": "Bosh og'rig'i, bel og'rig'i, uyqu buzilishlari"},
+  {"name_uz": "Pediatr ko'rigi", "name_ru": "Приём педиатра", "price": 150000, "duration_min": 30, "description": "0–18 yoshgacha bolalar ko'rigi"},
+  {"name_uz": "Ginekolog ko'rigi", "name_ru": "Приём гинеколога", "price": 200000, "duration_min": 30, "description": "Ko'rik va maslahat"},
+  {"name_uz": "EKG", "name_ru": "ЭКГ", "price": 80000, "duration_min": 15, "description": "Elektrokardiogramma, xulosa bilan"},
+  {"name_uz": "Qorin bo'shlig'i UZI", "name_ru": "УЗИ брюшной полости", "price": 180000, "duration_min": 30, "description": "Jigar, o't pufagi, oshqozon osti bezi, taloq"},
+  {"name_uz": "Qalqonsimon bez UZI", "name_ru": "УЗИ щитовидной железы", "price": 120000, "duration_min": 20, "description": "Ertalab, och qoringa shart emas"},
+  {"name_uz": "Umumiy qon tahlili", "name_ru": "Общий анализ крови", "price": 60000, "duration_min": 10, "description": "Natija 1 ish kunida"},
+  {"name_uz": "Bioximik qon tahlili (asosiy)", "name_ru": "Биохимия крови (базовая)", "price": 220000, "duration_min": 10, "description": "Och qoringa topshiriladi, natija 1 ish kunida"}
+]

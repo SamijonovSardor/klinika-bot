@@ -1,0 +1,26 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    volumes:
+      - bot-data:/app/data
+    restart: unless-stopped
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Ixtiyoriy: modelni serverning o'zida ishlatish (kamida 6–8 GB RAM kerak).
+  #   docker compose --profile local-llm up -d
+  #   docker compose exec ollama ollama pull qwen2.5:3b
+  #   .env: LLM_PROVIDER=ollama
+  ollama:
+    image: ollama/ollama
+    profiles: [local-llm]
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  bot-data:
+  ollama:
