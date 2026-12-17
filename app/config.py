@@ -13,6 +13,7 @@ class Config:
     llm_provider: str
     gemini_api_key: str
     gemini_model: str
+    gemini_fallback_model: str
     ollama_url: str
     ollama_model: str
     db_path: str
@@ -25,7 +26,8 @@ class Config:
             admin_chat_id=int(admin) if admin else None,
             llm_provider=_env("LLM_PROVIDER", "gemini").lower(),
             gemini_api_key=_env("GEMINI_API_KEY"),
-            gemini_model=_env("GEMINI_MODEL", "gemini-2.5-flash"),
+            gemini_model=_env("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+            gemini_fallback_model=_env("GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite"),
             ollama_url=_env("OLLAMA_URL", "http://ollama:11434").rstrip("/"),
             ollama_model=_env("OLLAMA_MODEL", "qwen2.5:3b"),
             db_path=_env("DB_PATH", "/app/data/klinika.db"),
