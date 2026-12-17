@@ -4,11 +4,30 @@ services:
     env_file: .env
     volumes:
       - bot-data:/app/data
+    expose:
+      - "8000"
     restart: unless-stopped
     mem_limit: 256m
-    logging:
+    logging: &logging
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # HTTPS: Let's Encrypt sertifikatini o'zi oladi va yangilaydi.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [bot]
+    restart: unless-stopped
+    mem_limit: 96m
+    logging: *logging
 
   # Ixtiyoriy: modelni serverning o'zida ishlatish (kamida 6–8 GB RAM kerak).
   #   docker compose --profile local-llm up -d
@@ -23,4 +42,6 @@ services:
 
 volumes:
   bot-data:
+  caddy-data:
+  caddy-config:
   ollama:

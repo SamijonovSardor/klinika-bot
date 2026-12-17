@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qabulga yozilish</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #111418);
+    --hint: var(--tg-theme-hint-color, #8a9099);
+    --accent: var(--tg-theme-button-color, #2a7de1);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #d93a3a);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 16px 32px;
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg2); color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  section { background: var(--bg); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin: 0 0 10px; }
+  .list { display: grid; gap: 6px; }
+  .opt {
+    display: flex; justify-content: space-between; gap: 12px; align-items: center;
+    width: 100%; padding: 11px 12px; border: 1.5px solid transparent; border-radius: 10px;
+    background: var(--bg2); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .opt small { color: var(--hint); white-space: nowrap; }
+  .opt[aria-pressed="true"] { border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .chip {
+    flex: 0 0 auto; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 10px;
+    background: var(--bg2); color: var(--text); font: inherit; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .muted { color: var(--hint); font-size: 14px; margin: 0; }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 0 0 4px; }
+  input {
+    width: 100%; padding: 12px; margin-bottom: 10px; border: 0; border-radius: 10px;
+    background: var(--bg2); color: var(--text); font: inherit; outline: none;
+  }
+  input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .error { color: var(--danger); font-size: 14px; margin: 4px 0 0; min-height: 1em; }
+  .done { text-align: center; padding: 40px 16px; }
+  .done .big { font-size: 44px; }
+  .hidden { display: none; }
+  #fallbackBtn {
+    width: 100%; padding: 14px; border: 0; border-radius: var(--radius);
+    background: var(--accent); color: var(--accent-text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<main id="form">
+  <h1>Qabulga yozilish</h1>
+
+  <section>
+    <h2>Xizmat</h2>
+    <div class="list" id="services"><p class="muted">Yuklanmoqda…</p></div>
+  </section>
+
+  <section>
+    <h2>Kun</h2>
+    <div class="chips" id="days"></div>
+  </section>
+
+  <section>
+    <h2>Vaqt</h2>
+    <div class="grid" id="times"></div>
+    <p class="muted" id="timesHint">Avval xizmat va kunni tanlang.</p>
+  </section>
+
+  <section>
+    <h2>Ma'lumotlaringiz</h2>
+    <label for="name">Ism</label>
+    <input id="name" autocomplete="name" maxlength="60" placeholder="Ismingiz">
+    <label for="phone">Telefon</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+998 90 123 45 67">
+    <p class="error" id="error" role="alert"></p>
+  </section>
+
+  <button id="fallbackBtn" class="hidden">Yozilish</button>
+</main>
+
+<main id="done" class="done hidden">
+  <div class="big">✅</div>
+  <h1>So'rov qabul qilindi</h1>
+  <p class="muted" id="doneText"></p>
+</main>
+
+<script>
+const tg = window.Telegram?.WebApp;
+const state = { service: null, date: null, time: null, sending: false };
+const $ = (id) => document.getElementById(id);
+const initData = tg?.initData || "";
+
+function fmtPrice(n) { return n.toLocaleString("ru-RU").replace(/,/g, " ") + " so'm"; }
+
+function button(cls, text, small, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = cls; b.setAttribute("aria-pressed", "false");
+  const span = document.createElement("span"); span.textContent = text; b.append(span);
+  if (small) { const s = document.createElement("small"); s.textContent = small; b.append(s); }
+  b.addEventListener("click", () => { tg?.HapticFeedback?.selectionChanged(); onClick(b); });
+  return b;
+}
+
+function select(container, el) {
+  container.querySelectorAll("[aria-pressed]").forEach((x) => x.setAttribute("aria-pressed", "false"));
+  el.setAttribute("aria-pressed", "true");
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  } : undefined);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Xatolik yuz berdi. Qayta urinib ko'ring.");
+  return data;
+}
+
+async function loadTimes() {
+  const box = $("times"), hint = $("timesHint");
+  state.time = null; box.replaceChildren(); updateButton();
+  if (!state.service || !state.date) return;
+  hint.textContent = "Yuklanmoqda…"; hint.classList.remove("hidden");
+  try {
+    const { times } = await api(`/api/slots?service_id=${state.service}&date=${state.date}`);
+    if (!times.length) { hint.textContent = "Bu kunda bo'sh vaqt yo'q. Boshqa kunni tanlang."; return; }
+    hint.classList.add("hidden");
+    times.forEach((t) => box.append(button("chip", t, null, (b) => { select(box, b); state.time = t; updateButton(); })));
+  } catch (e) { hint.textContent = e.message; }
+}
+
+function updateButton() {
+  const ready = state.service && state.date && state.time && !state.sending;
+  if (tg?.MainButton) {
+    tg.MainButton.setText("Yozilish");
+    ready ? tg.MainButton.show() : tg.MainButton.hide();
+  } else {
+    $("fallbackBtn").classList.toggle("hidden", !ready);
+  }
+}
+
+async function submit() {
+  if (state.sending) return;
+  $("error").textContent = "";
+  const name = $("name").value.trim(), phone = $("phone").value.trim();
+  if (name.length < 2) { $("error").textContent = "Ismingizni kiriting."; return; }
+  if (phone.replace(/\D/g, "").length < 9) { $("error").textContent = "Telefon raqamini to'liq kiriting."; return; }
+
+  state.sending = true; tg?.MainButton?.showProgress();
+  try {
+    const res = await api("/api/bookings", {
+      init_data: initData, service_id: state.service, date: state.date, time: state.time, name, phone,
+    });
+    tg?.HapticFeedback?.notificationOccurred("success");
+    tg?.MainButton?.hide();
+    $("form").classList.add("hidden");
+    $("doneText").textContent = res.summary + "\n\nAdministrator tasdiqlagach, botga xabar keladi.";
+    $("doneText").style.whiteSpace = "pre-line";
+    $("done").classList.remove("hidden");
+    setTimeout(() => tg?.close(), 2500);
+  } catch (e) {
+    tg?.HapticFeedback?.notificationOccurred("error");
+    $("error").textContent = e.message;
+    if (/band|o'tib/.test(e.message)) loadTimes();
+  } finally {
+    state.sending = false; tg?.MainButton?.hideProgress(); updateButton();
+  }
+}
+
+async function init() {
+  if (tg) {
+    tg.ready(); tg.expand();
+    tg.MainButton.onClick(submit);
+    const u = tg.initDataUnsafe?.user;
+    if (u?.first_name) $("name").value = [u.first_name, u.last_name].filter(Boolean).join(" ");
+    if (initData) api("/api/open", { init_data: initData }).catch(() => {});
+  }
+  $("fallbackBtn").addEventListener("click", submit);
+
+  try {
+    const [services, days] = await Promise.all([api("/api/services"), api("/api/days")]);
+    const sBox = $("services"); sBox.replaceChildren();
+    services.forEach((s) => sBox.append(button("opt", s.name, fmtPrice(s.price), (b) => {
+      select(sBox, b); state.service = s.id; loadTimes();
+    })));
+    const dBox = $("days");
+    days.forEach((d) => dBox.append(button("chip", d.label, null, (b) => {
+      select(dBox, b); state.date = d.date; loadTimes();
+    })));
+  } catch (e) {
+    $("services").textContent = e.message;
+  }
+}
+
+init();
+</script>
+</body>
+</html>

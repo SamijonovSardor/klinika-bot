@@ -32,7 +32,27 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_events_step ON events(step, tg_id);
+
+CREATE TABLE IF NOT EXISTS bookings (
+    id         INTEGER PRIMARY KEY,
+    tg_id      INTEGER NOT NULL,
+    name       TEXT    NOT NULL,
+    phone      TEXT    NOT NULL,            -- E.164: +998901234567
+    service_id INTEGER NOT NULL REFERENCES services(id),
+    date       TEXT    NOT NULL,            -- YYYY-MM-DD (Toshkent vaqti)
+    time       TEXT    NOT NULL,            -- HH:MM
+    status     TEXT    NOT NULL DEFAULT 'new',   -- new | confirmed | cancelled
+    channel    TEXT    NOT NULL,            -- miniapp | chat
+    created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+-- Bitta xizmatning bitta vaqtiga faqat bitta faol yozilish.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_slot
+    ON bookings(service_id, date, time) WHERE status != 'cancelled';
 """
+
+
+class SlotTakenError(Exception):
+    pass
 
 
 class DB:
@@ -78,6 +98,59 @@ class DB:
                 (tg_id, step, json.dumps(meta, ensure_ascii=False) if meta else None),
             )
             await db.commit()
+
+
+    async def service(self, service_id: int) -> dict | None:
+        async with aiosqlite.connect(self.path) as db:
+            db.row_factory = aiosqlite.Row
+            row = await (await db.execute("SELECT * FROM services WHERE id = ?", (service_id,))).fetchone()
+            return dict(row) if row else None
+
+    async def booked_times(self, service_id: int, date: str) -> set[str]:
+        async with aiosqlite.connect(self.path) as db:
+            rows = await (await db.execute(
+                "SELECT time FROM bookings WHERE service_id = ? AND date = ? AND status != 'cancelled'",
+                (service_id, date),
+            )).fetchall()
+            return {r[0] for r in rows}
+
+    async def user_source(self, tg_id: int) -> str | None:
+        async with aiosqlite.connect(self.path) as db:
+            row = await (await db.execute("SELECT source FROM users WHERE tg_id = ?", (tg_id,))).fetchone()
+            return row[0] if row else None
+
+    async def create_booking(self, tg_id: int, name: str, phone: str, service_id: int,
+                             date: str, time: str, channel: str) -> int:
+        async with aiosqlite.connect(self.path) as db:
+            try:
+                cur = await db.execute(
+                    "INSERT INTO bookings (tg_id, name, phone, service_id, date, time, channel) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (tg_id, name, phone, service_id, date, time, channel),
+                )
+            except aiosqlite.IntegrityError:
+                raise SlotTakenError
+            await db.commit()
+            return cur.lastrowid
+
+    async def booking(self, booking_id: int) -> dict | None:
+        async with aiosqlite.connect(self.path) as db:
+            db.row_factory = aiosqlite.Row
+            row = await (await db.execute(
+                "SELECT b.*, s.name_uz AS service_name, s.price FROM bookings b "
+                "JOIN services s ON s.id = b.service_id WHERE b.id = ?",
+                (booking_id,),
+            )).fetchone()
+            return dict(row) if row else None
+
+    async def set_booking_status(self, booking_id: int, status: str) -> bool:
+        """Faqat 'new' holatidagi yozilishni o'zgartiradi (ikki marta bosilmasin)."""
+        async with aiosqlite.connect(self.path) as db:
+            cur = await db.execute(
+                "UPDATE bookings SET status = ? WHERE id = ? AND status = 'new'", (status, booking_id)
+            )
+            await db.commit()
+            return cur.rowcount == 1
 
 
 def load_clinic() -> dict:

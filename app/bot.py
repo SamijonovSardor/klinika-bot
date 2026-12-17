@@ -4,8 +4,12 @@ import re
 from collections import defaultdict, deque
 
 from aiogram import Bot, F, Router
-from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
+from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import (InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message,
+                           ReplyKeyboardMarkup, WebAppInfo)
+
+from .config import Config
 from aiogram.utils.chat_action import ChatActionSender
 
 from .db import DB
@@ -39,7 +43,8 @@ def parse_source(arg: str | None) -> str:
 
 
 @router.message(CommandStart())
-async def on_start(message: Message, command: CommandObject, db: DB, clinic: dict) -> None:
+async def on_start(message: Message, command: CommandObject, state: FSMContext, db: DB, clinic: dict) -> None:
+    await state.clear()
     user = message.from_user
     source = parse_source(command.args)
     await db.upsert_user(user.id, user.first_name, user.username, source)
@@ -76,16 +81,17 @@ async def on_contact(message: Message, clinic: dict) -> None:
 
 
 @router.message(F.text == BTN_BOOK)
-async def on_book(message: Message, db: DB, clinic: dict) -> None:
-    # Mini App orqali yozilish 3-kunda qo'shiladi.
+async def on_book(message: Message, state: FSMContext, db: DB, cfg: Config) -> None:
+    await state.clear()
     await db.log_event(message.from_user.id, "booking_click")
-    await message.answer(
-        f"Onlayn yozilish tez orada ishga tushadi. Hozircha {clinic['phone']} raqamiga qo'ng'iroq qiling.",
-        reply_markup=MENU,
-    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📝 Formani ochish", web_app=WebAppInfo(url=cfg.webapp_url))],
+        [InlineKeyboardButton(text="💬 Chatda yozilish", callback_data="fs:start")],
+    ])
+    await message.answer("Qabulga yozilish: formani oching yoki shu chatning o'zida yoziling.", reply_markup=kb)
 
 
-@router.message(F.text)
+@router.message(StateFilter(None), F.text)
 async def on_question(message: Message, bot: Bot, db: DB, llm, clinic: dict) -> None:
     user_id = message.from_user.id
     question = message.text.strip()[:MAX_QUESTION_LEN]
@@ -116,6 +122,6 @@ async def on_question(message: Message, bot: Bot, db: DB, llm, clinic: dict) -> 
         await message.answer(answer[:4000], reply_markup=MENU)
 
 
-@router.message()
+@router.message(StateFilter(None))
 async def on_other(message: Message) -> None:
     await message.answer("Hozircha faqat matnli savollarga javob beraman.", reply_markup=MENU)

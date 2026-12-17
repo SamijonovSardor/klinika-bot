@@ -17,6 +17,11 @@ class Config:
     ollama_url: str
     ollama_model: str
     db_path: str
+    domain: str
+
+    @property
+    def webapp_url(self) -> str:
+        return f"https://{self.domain}/app"
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -31,7 +36,10 @@ class Config:
             ollama_url=_env("OLLAMA_URL", "http://ollama:11434").rstrip("/"),
             ollama_model=_env("OLLAMA_MODEL", "qwen2.5:3b"),
             db_path=_env("DB_PATH", "/app/data/klinika.db"),
+            domain=_env("DOMAIN"),
         )
+        if not cfg.domain:
+            raise SystemExit("DOMAIN .env faylida yo'q (Mini App uchun kerak)")
         if not cfg.bot_token:
             raise SystemExit("BOT_TOKEN .env faylida yo'q")
         if cfg.llm_provider == "gemini" and not cfg.gemini_api_key:
