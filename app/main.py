@@ -13,6 +13,7 @@ from .config import Config
 from .db import DB, load_clinic
 from .llm import make_provider
 from .meta import MetaCAPI
+from .stats import router as stats_router
 from .webapp import create_app
 
 
@@ -30,6 +31,7 @@ async def main() -> None:
         bot = Bot(cfg.bot_token)
         dp = Dispatcher(db=db, llm=llm, clinic=load_clinic(), cfg=cfg, capi=capi)
         # Tartib muhim: /start va menyu tugmalari yozilish jarayonining ichida ham ishlasin.
+        dp.include_router(stats_router)
         dp.include_router(main_router)
         dp.include_router(booking_router)
 

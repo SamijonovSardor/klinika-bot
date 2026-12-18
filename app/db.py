@@ -150,6 +150,32 @@ class DB:
             )).fetchone()
             return dict(row) if row else None
 
+    async def funnel(self, days: int | None) -> dict[str, dict[str, int]]:
+        """{manba: {qadam: noyob foydalanuvchilar soni}}. Manba — foydalanuvchining birinchi /start parametri."""
+        since = "AND e.created_at >= datetime('now', ?)" if days else ""
+        params = (f"-{days} days",) if days else ()
+        async with aiosqlite.connect(self.path) as db:
+            rows = await (await db.execute(
+                "SELECT COALESCE(u.source, 'organic'), e.step, COUNT(DISTINCT e.tg_id) "
+                "FROM events e LEFT JOIN users u ON u.tg_id = e.tg_id "
+                f"WHERE 1 = 1 {since} GROUP BY 1, 2",
+                params,
+            )).fetchall()
+        result: dict[str, dict[str, int]] = {}
+        for source, step, n in rows:
+            result.setdefault(source, {})[step] = n
+        return result
+
+    async def capi_counts(self, days: int | None) -> dict[str, int]:
+        since = "AND created_at >= datetime('now', ?)" if days else ""
+        params = (f"-{days} days",) if days else ()
+        async with aiosqlite.connect(self.path) as db:
+            rows = await (await db.execute(
+                f"SELECT COALESCE(capi_status, 'yo''q'), COUNT(*) FROM bookings WHERE 1 = 1 {since} GROUP BY 1",
+                params,
+            )).fetchall()
+        return dict(rows)
+
     async def set_capi_status(self, booking_id: int, status: str, detail: str = "") -> None:
         async with aiosqlite.connect(self.path) as db:
             await db.execute("UPDATE bookings SET capi_status = ?, capi_detail = ? WHERE id = ?",
