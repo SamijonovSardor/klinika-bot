@@ -33,7 +33,7 @@ jobs:
         if: env.SSH_KEY != ''   # secrets hali qo'shilmagan fork/repo'da qizil xato bermasin
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_KNOWN_HOSTS: "141.144.206.174 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINRSdw2ztnyX6BjzgMbHAGXBBdqWdjjiugTdcAHeg9WW"   # serverning ochiq kaliti, maxfiy emas
           SSH_HOST: ${{ secrets.SSH_HOST }}
         run: |
           install -m 700 -d ~/.ssh
